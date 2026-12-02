@@ -6,6 +6,7 @@ require('dotenv').config();
 // Import route files
 const authRoutes = require('./routes/authRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const commentRoutes = require('./routes/commentRoutes');
 const taskRoutes = require('./routes/taskRoutes');
 
 const app = express();
@@ -25,6 +26,9 @@ app.use('/api/auth', authRoutes);
 
 // Admin routes
 app.use('/api/admin', adminRoutes);
+
+// Comment routes
+app.use('/api/comments', commentRoutes);
 
 // Task routes
 app.use('/api/tasks', taskRoutes);
