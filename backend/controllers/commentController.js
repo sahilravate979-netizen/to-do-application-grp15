@@ -1,4 +1,3 @@
-
 const db = require('../config/db');
 
 // GET COMMENTS FOR A TASK
@@ -7,7 +6,6 @@ const getComments = async (req, res) => {
         const userId = req.user?.id;
         const taskId = req.params.taskId;
 
-        // Check whether the task belongs to the logged-in user
         const [tasks] = await db.execute(
             `SELECT task_id FROM tasks
              WHERE task_id = ? AND user_id = ?`,
@@ -21,7 +19,6 @@ const getComments = async (req, res) => {
             });
         }
 
-        // Fetch comments in chronological order
         const [comments] = await db.execute(
             `SELECT id, task_id, author_name, comment_text,
                     created_at, updated_at
@@ -39,7 +36,6 @@ const getComments = async (req, res) => {
 
     } catch (error) {
         console.error('GET COMMENTS ERROR:', error);
-
         return res.status(500).json({
             success: false,
             message: 'Could not retrieve comments'
@@ -62,7 +58,6 @@ const createComment = async (req, res) => {
             });
         }
 
-        // Check whether the task belongs to the logged-in user
         const [tasks] = await db.execute(
             `SELECT task_id FROM tasks
              WHERE task_id = ? AND user_id = ?`,
@@ -76,7 +71,6 @@ const createComment = async (req, res) => {
             });
         }
 
-        // Get the logged-in user's name
         const [users] = await db.execute(
             `SELECT name FROM users WHERE user_id = ?`,
             [userId]
@@ -91,7 +85,6 @@ const createComment = async (req, res) => {
 
         const authorName = users[0].name;
 
-        // Insert the comment
         const [result] = await db.execute(
             `INSERT INTO task_comments
              (task_id, author_name, comment_text)
@@ -99,7 +92,6 @@ const createComment = async (req, res) => {
             [taskId, authorName, comment_text.trim()]
         );
 
-        // Fetch the newly created comment
         const [comments] = await db.execute(
             `SELECT id, task_id, author_name, comment_text,
                     created_at, updated_at
@@ -116,7 +108,6 @@ const createComment = async (req, res) => {
 
     } catch (error) {
         console.error('CREATE COMMENT ERROR:', error);
-
         return res.status(500).json({
             success: false,
             message: 'Could not create comment'
@@ -125,7 +116,83 @@ const createComment = async (req, res) => {
 };
 
 
+// UPDATE COMMENT
+const updateComment = async (req, res) => {
+    try {
+        const { commentId } = req.params;
+        const { comment_text } = req.body;
+
+        if (!comment_text || !comment_text.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: 'Comment text cannot be empty'
+            });
+        }
+
+        const [result] = await db.query(
+            `UPDATE task_comments
+             SET comment_text = ?, updated_at = CURRENT_TIMESTAMP
+             WHERE id = ?`,
+            [comment_text.trim(), commentId]
+        );
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({
+                success: false,
+                message: 'Comment not found'
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: 'Comment updated successfully'
+        });
+
+    } catch (error) {
+        console.error('Update Comment Error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Internal server error'
+        });
+    }
+};
+
+
+// DELETE COMMENT
+const deleteComment = async (req, res) => {
+    try {
+        const { commentId } = req.params;
+
+        const [result] = await db.query(
+            'DELETE FROM task_comments WHERE id = ?',
+            [commentId]
+        );
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({
+                success: false,
+                message: 'Comment not found'
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: 'Comment deleted successfully'
+        });
+
+    } catch (error) {
+        console.error('Delete Comment Error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Internal server error'
+        });
+    }
+};
+
+
 module.exports = {
     getComments,
-    createComment
+    createComment,
+    updateComment,
+    deleteComment
 };
