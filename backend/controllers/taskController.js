@@ -23,9 +23,11 @@ const formatTask = (task) => {
         priority: task.priority || 'Medium',
         dueDate,
         deadline: dueDate,
-        createdAt: task.created_at
+        createdAt: task.created_at,
+        comment_count: Number(task.comment_count || 0)
     };
 };
+
 
 // 1. CREATE TASK
 const createTask = async (req, res) => {
@@ -59,7 +61,6 @@ const createTask = async (req, res) => {
             });
         }
 
-        // Convert date into MySQL DATETIME format
         let deadline = null;
 
         if (dueDate) {
@@ -141,9 +142,15 @@ const getTasks = async (req, res) => {
         }
 
         const [rows] = await db.execute(
-            `SELECT * FROM tasks
-             WHERE user_id = ?
-             ORDER BY created_at DESC`,
+            `SELECT
+                t.*,
+                COUNT(tc.id) AS comment_count
+             FROM tasks t
+             LEFT JOIN task_comments tc
+                ON t.task_id = tc.task_id
+             WHERE t.user_id = ?
+             GROUP BY t.task_id
+             ORDER BY t.created_at DESC`,
             [userId]
         );
 
