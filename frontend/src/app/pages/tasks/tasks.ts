@@ -1,9 +1,9 @@
-
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, RouterLinkActive, Router } from '@angular/router';
 import { Task as TaskService, TaskItem } from '../../services/task';
+import { TaskCommentsComponent } from '../../components/task-comments';
 
 interface Task {
   id: number | string;
@@ -15,6 +15,7 @@ interface Task {
   dueGroup: string;
   description?: string;
   dueDate?: string;
+  commentCount?: number;
 }
 
 @Component({
@@ -24,7 +25,8 @@ interface Task {
     CommonModule,
     FormsModule,
     RouterLink,
-    RouterLinkActive
+    RouterLinkActive,
+    TaskCommentsComponent
   ],
   templateUrl: './tasks.html',
   styleUrl: './tasks.css'
@@ -33,6 +35,7 @@ export class Tasks implements OnInit {
   selectedFilter = 'All';
   searchText = '';
   showAddForm = false;
+  selectedTaskForComments: Task | null = null;
 
   newTask = {
     title: '',
@@ -54,7 +57,20 @@ export class Tasks implements OnInit {
     this.loadTasks();
   }
 
-  // Load tasks from the backend API
+  openComments(task: Task): void {
+    this.selectedTaskForComments = task;
+  }
+
+  closeComments(): void {
+    this.selectedTaskForComments = null;
+  }
+
+  onCommentCountUpdated(newCount: number): void {
+    if (this.selectedTaskForComments) {
+      this.selectedTaskForComments.commentCount = newCount;
+    }
+  }
+
   loadTasks(): void {
     this.taskService.getTasks().subscribe({
       next: (res) => {
@@ -73,7 +89,6 @@ export class Tasks implements OnInit {
     });
   }
 
-  // Convert backend task data into the UI task format
   private mapApiTaskToUi(t: TaskItem): Task {
     const due = t.dueDate || t.deadline || '';
     const today = new Date().toISOString().split('T')[0];
@@ -89,11 +104,11 @@ export class Tasks implements OnInit {
         ? 'Today'
         : 'Upcoming',
       description: t.description || '',
-      dueDate: due
+      dueDate: due,
+      commentCount: Number((t as any).comment_count || 0)
     };
   }
 
-  // Load locally saved tasks if the API fails
   private loadLocalFallback(): void {
     const storedTasks = localStorage.getItem('taskflow_tasks');
 
@@ -106,7 +121,6 @@ export class Tasks implements OnInit {
     }
   }
 
-  // Apply status filter and search
   get filteredTasks(): Task[] {
     return this.tasks.filter((task) => {
       const matchesFilter =
@@ -123,26 +137,22 @@ export class Tasks implements OnInit {
     });
   }
 
-  // Today's tasks
   get todayTasks(): Task[] {
     return this.filteredTasks.filter(
       (task) => task.dueGroup === 'Today'
     );
   }
 
-  // Upcoming tasks
   get upcomingTasks(): Task[] {
     return this.filteredTasks.filter(
       (task) => task.dueGroup === 'Upcoming'
     );
   }
 
-  // Change selected filter
   selectFilter(filter: string): void {
     this.selectedFilter = filter;
   }
 
-  // Mark a task as completed or pending
   toggleTask(task: Task): void {
     const previousStatus = task.status;
 
@@ -163,17 +173,14 @@ export class Tasks implements OnInit {
     });
   }
 
-  // Navigate to the New Task page
   openAddForm(): void {
     this.router.navigate(['/new-task']);
   }
 
-  // Close add task form
   closeAddForm(): void {
     this.showAddForm = false;
   }
 
-  // Create a new task
   addTask(): void {
     if (!this.newTask.title.trim()) {
       return;
@@ -210,7 +217,6 @@ export class Tasks implements OnInit {
     });
   }
 
-  // Delete a task
   deleteTask(id: number | string): void {
     const previousTasks = [...this.tasks];
 

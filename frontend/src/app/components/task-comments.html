@@ -1,0 +1,82 @@
+<div class="comments-panel">
+  <!-- Header -->
+  <div class="comments-header">
+    <div>
+      <h3>Task Discussion</h3>
+      <p class="task-subtitle">{{ taskTitle }}</p>
+    </div>
+    <button type="button" class="close-btn" (click)="close.emit()">✕</button>
+  </div>
+
+  <!-- Comment Thread List -->
+  <div class="comments-list">
+    <div *ngIf="comments.length === 0" class="empty-state">
+      No updates yet. Start the discussion below!
+    </div>
+
+    <div *ngFor="let comment of comments" class="comment-card">
+      <div class="comment-meta">
+        <span class="author-badge">{{ comment.author_name }}</span>
+        <span class="timestamp">
+          {{ comment.created_at | date:'short' }}
+          <em *ngIf="comment.updated_at" class="edited-tag">(edited)</em>
+        </span>
+      </div>
+
+      <!-- Normal View Mode -->
+      <div *ngIf="editingCommentId !== comment.id" class="comment-body-row">
+        <p class="comment-text">{{ comment.comment_text }}</p>
+        <div class="comment-actions">
+          <button type="button" class="action-btn edit-btn" (click)="startEdit(comment)">
+            Edit
+          </button>
+          <button type="button" class="action-btn delete-btn" (click)="deleteComment(comment.id)">
+            Delete
+          </button>
+        </div>
+      </div>
+
+      <!-- Member 7: Inline Edit Mode -->
+      <div *ngIf="editingCommentId === comment.id" class="edit-box">
+        <input
+          type="text"
+          [(ngModel)]="editedText"
+          (keydown.enter)="saveEdit(comment.id)"
+          (keydown.escape)="cancelEdit()"
+          class="edit-input"
+          placeholder="Update your comment..."
+        />
+        <div class="edit-actions">
+          <button
+            type="button"
+            class="save-btn"
+            [disabled]="!editedText.trim()"
+            (click)="saveEdit(comment.id)">
+            Save
+          </button>
+          <button type="button" class="cancel-btn" (click)="cancelEdit()">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Member 7: Add Comment Input Form -->
+  <div class="comment-input-area">
+    <textarea
+      rows="2"
+      [(ngModel)]="newCommentText"
+      (keydown)="onKeyDown($event)"
+      placeholder="Write a comment or progress update... (Press Enter to post)"
+      class="comment-textarea">
+    </textarea>
+    <button
+      type="button"
+      class="post-btn"
+      [disabled]="!newCommentText.trim() || isSubmitting"
+      (click)="addComment()">
+      {{ isSubmitting ? 'Posting...' : 'Post' }}
+    </button>
+  </div>
+</div>
