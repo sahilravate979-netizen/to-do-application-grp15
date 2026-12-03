@@ -1,0 +1,203 @@
+{
+  "info": {
+    "_postman_id": "a918f430-8bc9-42b7-a3cf-7dfd4512e091",
+    "name": "AI Task Impact Simulator - TaskFlow API Suite",
+    "description": "Comprehensive Postman collection for testing the AI Task Impact Simulator, DAG dependencies, deterministic CPM scheduling, and Gemini AI endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Tasks - Get All Tasks",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/tasks",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "tasks"]
+        },
+        "description": "Retrieves all project tasks including scheduling metadata (start_date, duration_days, deadline, status)."
+      }
+    },
+    {
+      "name": "2. Dependencies - Get All Dependencies",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/dependencies",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dependencies"]
+        },
+        "description": "Retrieves all active task dependency edges with predecessor/successor titles and lag days."
+      }
+    },
+    {
+      "name": "3. Dependencies - Validate Dependency (Cycle Check)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"predecessorId\": 5,\n  \"successorId\": 1\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dependencies/validate",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dependencies", "validate"]
+        },
+        "description": "Validates whether adding a dependency creates a circular loop or violates DAG rules before persisting."
+      }
+    },
+    {
+      "name": "4. Dependencies - Create Dependency",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"predecessorId\": 1,\n  \"successorId\": 2,\n  \"dependencyType\": \"FS\",\n  \"lagDays\": 0\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/dependencies",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "dependencies"]
+        },
+        "description": "Creates a new Finish-to-Start dependency link between two tasks with validation."
+      }
+    },
+    {
+      "name": "5. Simulator - Run What-If Simulation",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"scenario\": {\n    \"targetTaskId\": 1,\n    \"changeType\": \"DELAY\",\n    \"value\": 3,\n    \"description\": \"Delay Database Design by 3 days\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/simulator/simulate",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "simulator", "simulate"]
+        },
+        "description": "Runs deterministic CPM scheduling simulation. Calculates ripple delays and deadline risks without modifying the database."
+      }
+    },
+    {
+      "name": "6. Simulator - Natural Language AI Parser",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"What happens if I delay Database Design by 3 days?\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/simulator/ai-parse",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "simulator", "ai-parse"]
+        },
+        "description": "Converts natural language user questions into structured simulation parameters."
+      }
+    },
+    {
+      "name": "7. Simulator - AI Explanation (Gemini API)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"simulationResult\": {\n    \"scenario\": {\n      \"targetTaskId\": 1,\n      \"targetTaskTitle\": \"Database Design\",\n      \"changeType\": \"DELAY\",\n      \"value\": 3,\n      \"description\": \"Delay Database Design by 3 days\"\n    },\n    \"baseline\": {\n      \"projectCompletionDate\": \"2026-12-05\",\n      \"tasks\": []\n    },\n    \"simulated\": {\n      \"projectCompletionDate\": \"2026-12-07\",\n      \"totalProjectDelayDays\": 2,\n      \"tasks\": []\n    },\n    \"impactAnalysis\": {\n      \"dependentTasksCount\": 3,\n      \"affectedTasksCount\": 4,\n      \"affectedTasks\": [\n        {\n          \"taskId\": 1,\n          \"title\": \"Database Design\",\n          \"delayDays\": 3,\n          \"deadlineViolation\": true,\n          \"daysOverdue\": 3\n        },\n        {\n          \"taskId\": 2,\n          \"title\": \"Backend Development\",\n          \"delayDays\": 3,\n          \"deadlineViolation\": true,\n          \"daysOverdue\": 3\n        }\n      ],\n      \"deadlineViolationsCount\": 2,\n      \"deadlineRisks\": [\n        {\n          \"title\": \"Database Design\",\n          \"deadline\": \"2026-11-27\",\n          \"projectedEnd\": \"2026-11-30\",\n          \"daysOverdue\": 3,\n          \"severity\": \"CRITICAL\"\n        }\n      ],\n      \"totalProjectDelayDays\": 2,\n      \"isProjectDelayed\": true,\n      \"criticalPathAffected\": [\"Database Design\", \"Backend Development\"]\n    }\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/simulator/ai-explain",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "simulator", "ai-explain"]
+        },
+        "description": "Generates structured JSON explanation, consequences, root cause, and recommendations using Gemini API."
+      }
+    },
+    {
+      "name": "8. Simulator - Multi-Scenario Comparison",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"scenarios\": [\n    {\n      \"id\": \"Scenario-A\",\n      \"name\": \"Delay DB by 3 days\",\n      \"targetTaskId\": 1,\n      \"changeType\": \"DELAY\",\n      \"value\": 3\n    },\n    {\n      \"id\": \"Scenario-B\",\n      \"name\": \"Delay DB by 1 day\",\n      \"targetTaskId\": 1,\n      \"changeType\": \"DELAY\",\n      \"value\": 1\n    },\n    {\n      \"id\": \"Scenario-C\",\n      \"name\": \"Fast-track Backend (-1d)\",\n      \"targetTaskId\": 2,\n      \"changeType\": \"DURATION_CHANGE\",\n      \"value\": 1\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/simulator/compare",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "simulator", "compare"]
+        },
+        "description": "Compares multiple scenarios side by side and calculates completion variances."
+      }
+    },
+    {
+      "name": "9. Simulator - Apply Approved Schedule",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"confirmation\": true,\n  \"updatedTasks\": [\n    {\n      \"id\": 1,\n      \"startDate\": \"2026-11-28\",\n      \"endDate\": \"2026-11-30\",\n      \"durationDays\": 2\n    },\n    {\n      \"id\": 2,\n      \"startDate\": \"2026-11-30\",\n      \"endDate\": \"2026-12-02\",\n      \"durationDays\": 2\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/simulator/apply",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "simulator", "apply"]
+        },
+        "description": "Atomically persists the simulated dates to the database after user confirmation."
+      }
+    },
+    {
+      "name": "10. Benchmark - Check API Keys Status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/benchmark/status",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "benchmark", "status"]
+        },
+        "description": "Checks whether Gemini API and Grok API keys are configured in backend/.env."
+      }
+    },
+    {
+      "name": "11. Benchmark - Run Gemini vs Grok Comparison",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/benchmark/run",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "benchmark", "run"]
+        },
+        "description": "Executes identical prompts across 10 task-impact scenarios for Gemini and Grok, measuring latency, accuracy, and clarity."
+      }
+    }
+  ]
+}
+

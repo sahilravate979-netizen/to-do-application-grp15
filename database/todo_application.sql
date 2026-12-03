@@ -34,7 +34,25 @@ CREATE TABLE `tasks` (
   `description` text DEFAULT NULL,
   `status` varchar(30) DEFAULT 'Pending',
   `priority` varchar(20) DEFAULT 'Medium',
+  `start_date` datetime DEFAULT NULL,
+  `duration_days` int(11) NOT NULL DEFAULT 1,
   `deadline` datetime DEFAULT NULL,
+  `project_name` varchar(100) NOT NULL DEFAULT 'Main Project',
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `task_dependencies`
+--
+
+CREATE TABLE `task_dependencies` (
+  `dependency_id` int(11) NOT NULL,
+  `predecessor_id` int(11) NOT NULL,
+  `successor_id` int(11) NOT NULL,
+  `dependency_type` varchar(10) NOT NULL DEFAULT 'FS',
+  `lag_days` int(11) NOT NULL DEFAULT 0,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -82,10 +100,25 @@ ALTER TABLE `tasks`
   MODIFY `task_id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
+-- AUTO_INCREMENT for table `task_dependencies`
+--
+ALTER TABLE `task_dependencies`
+  MODIFY `dependency_id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
   MODIFY `user_id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- Indexes for table `task_dependencies`
+--
+ALTER TABLE `task_dependencies`
+  ADD PRIMARY KEY (`dependency_id`),
+  ADD UNIQUE KEY `unique_dep` (`predecessor_id`, `successor_id`),
+  ADD KEY `predecessor_id` (`predecessor_id`),
+  ADD KEY `successor_id` (`successor_id`);
 
 --
 -- Constraints for dumped tables
@@ -96,6 +129,13 @@ ALTER TABLE `users`
 --
 ALTER TABLE `tasks`
   ADD CONSTRAINT `tasks_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `task_dependencies`
+--
+ALTER TABLE `task_dependencies`
+  ADD CONSTRAINT `task_dependencies_ibfk_1` FOREIGN KEY (`predecessor_id`) REFERENCES `tasks` (`task_id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `task_dependencies_ibfk_2` FOREIGN KEY (`successor_id`) REFERENCES `tasks` (`task_id`) ON DELETE CASCADE;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

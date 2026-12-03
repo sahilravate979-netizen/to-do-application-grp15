@@ -1,0 +1,493 @@
+<div class="simulator-page">
+
+  <!-- Top Navigation Header -->
+  <header class="simulator-header">
+    <div class="brand-left">
+      <img src="/taskflow-logo.png" alt="TaskFlow" class="brand-logo" onerror="this.style.display='none'">
+      <div class="brand-title">
+        <h1>AI Task Impact Simulator</h1>
+        <span class="badge-tag">What-If Project Scheduling &amp; Dependency Analysis</span>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <a routerLink="/dashboard" class="btn-ghost">⌂ Dashboard</a>
+      <a routerLink="/tasks" class="btn-ghost">☷ Tasks</a>
+      <button class="btn-secondary" (click)="openDepModal()">
+        <span>⇄</span> Manage Dependencies ({{ dependencies.length }})
+      </button>
+    </div>
+  </header>
+
+  <!-- Notification Banner -->
+  <div class="alert-banner" *ngIf="alertMessage" [ngClass]="alertType">
+    <span>{{ alertType === 'error' ? '⚠' : (alertType === 'success' ? '✓' : 'ℹ') }}</span>
+    <p>{{ alertMessage }}</p>
+    <button (click)="alertMessage = ''">×</button>
+  </div>
+
+  <!-- Main Container -->
+  <main class="simulator-content">
+
+    <!-- Section 1: What-If Simulation Controls & Natural Language Query -->
+    <section class="control-panel-card">
+
+      <!-- Natural Language AI Bar -->
+      <div class="nl-query-box">
+        <div class="nl-label">
+          <span class="ai-sparkle">✦</span>
+          <strong>Ask Gemini AI (Natural Language What-If):</strong>
+        </div>
+        <div class="nl-input-row">
+          <input
+            type="text"
+            [(ngModel)]="naturalQuery"
+            placeholder="e.g. What happens if I delay Database Design by 3 days?"
+            (keyup.enter)="askAI()">
+          <button class="btn-ai" (click)="askAI()" [disabled]="isAiExplaining || !naturalQuery.trim()">
+            <span *ngIf="isAiExplaining" class="spinner"></span>
+            <span *ngIf="!isAiExplaining">✦ Ask AI</span>
+          </button>
+        </div>
+        <!-- Quick Query Chips -->
+        <div class="quick-chips">
+          <span class="chips-label">Try:</span>
+          <button
+            type="button"
+            class="chip"
+            *ngFor="let chip of quickChips"
+            (click)="applyChip(chip)">
+            {{ chip }}
+          </button>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Parameter Form Grid -->
+      <div class="params-grid">
+        <!-- Project Selector -->
+        <div class="form-group">
+          <label>Project Scope</label>
+          <select [(ngModel)]="selectedProject" (change)="onProjectChange()">
+            <option *ngFor="let p of projects" [value]="p">{{ p }}</option>
+          </select>
+        </div>
+
+        <!-- Target Task Selector -->
+        <div class="form-group">
+          <label>Target Task to Modify</label>
+          <select [(ngModel)]="selectedTaskId" (change)="runSimulation()">
+            <option *ngFor="let t of tasks" [value]="t.id || t.task_id">
+              {{ t.title }} (Due: {{ t.deadline || t.dueDate || 'N/A' }})
+            </option>
+          </select>
+        </div>
+
+        <!-- Change Type Selector -->
+        <div class="form-group">
+          <label>What-If Action</label>
+          <select [(ngModel)]="changeType" (change)="runSimulation()">
+            <option value="DELAY">Delay Task (+Days)</option>
+            <option value="MOVE_EARLIER">Move Earlier (-Days)</option>
+            <option value="DURATION_CHANGE">Change Duration</option>
+            <option value="STATUS_CHANGE">Mark as Blocked</option>
+            <option value="PRIORITY_CHANGE">Change Priority</option>
+          </select>
+        </div>
+
+        <!-- Change Value -->
+        <div class="form-group" *ngIf="changeType === 'DELAY' || changeType === 'MOVE_EARLIER' || changeType === 'DURATION_CHANGE'">
+          <label>Days Delta: <strong>{{ changeValue }} days</strong></label>
+          <div class="slider-row">
+            <input type="range" min="1" max="14" [(ngModel)]="changeValue" (change)="runSimulation()">
+            <input type="number" min="1" max="60" class="num-input" [(ngModel)]="changeValue" (change)="runSimulation()">
+          </div>
+        </div>
+
+        <div class="form-group" *ngIf="changeType === 'STATUS_CHANGE'">
+          <label>Simulated Status</label>
+          <select [(ngModel)]="changeValue" (change)="runSimulation()">
+            <option value="Blocked">Blocked</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Completed">Completed</option>
+          </select>
+        </div>
+
+        <div class="form-group" *ngIf="changeType === 'PRIORITY_CHANGE'">
+          <label>Simulated Priority</label>
+          <select [(ngModel)]="changeValue" (change)="runSimulation()">
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </div>
+
+        <!-- Run Simulation Button -->
+        <div class="form-group action-group">
+          <label>&nbsp;</label>
+          <button class="btn-primary" (click)="runSimulation()" [disabled]="isSimulating">
+            <span *ngIf="isSimulating" class="spinner"></span>
+            <span *ngIf="!isSimulating">Run Simulation</span>
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Section 2: KPI Impact Summary Cards -->
+    <section class="kpi-section" *ngIf="simulationResult">
+      <!-- Project Delay KPI -->
+      <div class="kpi-card" [class.danger]="simulationResult.impactAnalysis.totalProjectDelayDays > 0" [class.success]="simulationResult.impactAnalysis.totalProjectDelayDays === 0">
+        <div class="kpi-icon">{{ simulationResult.impactAnalysis.totalProjectDelayDays > 0 ? '⏱' : '✓' }}</div>
+        <div class="kpi-info">
+          <h3>Total Project Delay</h3>
+          <p class="kpi-value">
+            {{ simulationResult.impactAnalysis.totalProjectDelayDays > 0 ? '+' + simulationResult.impactAnalysis.totalProjectDelayDays + ' Days' : 'No Delay (0d)' }}
+          </p>
+          <span class="kpi-sub">
+            {{ simulationResult.impactAnalysis.totalProjectDelayDays > 0 ? 'Project completion shifted' : 'Schedule absorbed via slack' }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Completion Date KPI -->
+      <div class="kpi-card">
+        <div class="kpi-icon">📅</div>
+        <div class="kpi-info">
+          <h3>Project Completion</h3>
+          <p class="kpi-value date-val">{{ simulationResult.simulated.projectCompletionDate }}</p>
+          <span class="kpi-sub">Baseline: {{ simulationResult.baseline.projectCompletionDate }}</span>
+        </div>
+      </div>
+
+      <!-- Affected Tasks KPI -->
+      <div class="kpi-card" [class.warning]="simulationResult.impactAnalysis.affectedTasksCount > 0">
+        <div class="kpi-icon">🔗</div>
+        <div class="kpi-info">
+          <h3>Tasks Impacted</h3>
+          <p class="kpi-value">{{ simulationResult.impactAnalysis.affectedTasksCount }} / {{ tasks.length }}</p>
+          <span class="kpi-sub">{{ simulationResult.impactAnalysis.dependentTasksCount }} downstream dependents</span>
+        </div>
+      </div>
+
+      <!-- Deadline Breaches KPI -->
+      <div class="kpi-card" [class.danger]="simulationResult.impactAnalysis.deadlineViolationsCount > 0" [class.success]="simulationResult.impactAnalysis.deadlineViolationsCount === 0">
+        <div class="kpi-icon">{{ simulationResult.impactAnalysis.deadlineViolationsCount > 0 ? '⚠' : '🛡' }}</div>
+        <div class="kpi-info">
+          <h3>Deadline Breaches</h3>
+          <p class="kpi-value">{{ simulationResult.impactAnalysis.deadlineViolationsCount }} Tasks Overdue</p>
+          <span class="kpi-sub">
+            {{ simulationResult.impactAnalysis.deadlineViolationsCount > 0 ? 'Immediate action required' : 'All deadlines respected' }}
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Interactive Gantt-Style Timeline Comparison -->
+    <section class="timeline-card" *ngIf="simulationResult">
+      <div class="section-title-row">
+        <div>
+          <h2>Schedule Comparison: Baseline vs Simulated Timeline</h2>
+          <p>Deterministic Critical Path &amp; Topological Forward Propagation</p>
+        </div>
+        <div class="timeline-legend">
+          <span class="legend-item"><span class="dot baseline-dot"></span> Baseline Planned</span>
+          <span class="legend-item"><span class="dot simulated-dot"></span> Simulated Schedule</span>
+          <span class="legend-item"><span class="dot danger-dot"></span> Deadline Breach</span>
+        </div>
+      </div>
+
+      <div class="gantt-container">
+        <div class="gantt-header-row">
+          <div class="col-task-name">Task Name &amp; Status</div>
+          <div class="col-timeline-header">Timeline Progression (Days &amp; Deadlines)</div>
+        </div>
+
+        <div class="gantt-task-row" *ngFor="let simTask of simulationResult.simulated.tasks">
+          <!-- Task Info Column -->
+          <div class="task-meta">
+            <div class="task-title-wrap">
+              <span class="target-indicator" *ngIf="simTask.id === simulationResult.scenario.targetTaskId">TARGET</span>
+              <strong class="task-title">{{ simTask.title }}</strong>
+            </div>
+            <div class="task-badges">
+              <span class="badge" [class.breach]="simTask.deadlineViolation">
+                Due: {{ simTask.deadline || 'None' }}
+              </span>
+              <span class="badge-shift" *ngIf="simTask.delayDays > 0">
+                +{{ simTask.delayDays }}d delay
+              </span>
+              <span class="badge-shift early" *ngIf="simTask.delayDays < 0">
+                {{ simTask.delayDays }}d earlier
+              </span>
+              <span class="badge-slack" *ngIf="simTask.delayDays === 0">
+                Slack: {{ simTask.flexibilityDays }}d
+              </span>
+            </div>
+          </div>
+
+          <!-- Timeline Comparison Column -->
+          <div class="task-bars-track">
+            <!-- Baseline Bar -->
+            <div
+              class="bar baseline-bar"
+              [style.left.%]="getBarOffsetPercent(simulationResult.baseline.tasks[simTask.id - 1]?.startDate || simTask.startDate)"
+              [style.width.%]="getBarWidthPercent(simTask.durationDays)">
+              <span class="bar-label">Base: {{ simulationResult.baseline.tasks[simTask.id - 1]?.startDate || simTask.startDate }}</span>
+            </div>
+
+            <!-- Simulated Bar -->
+            <div
+              class="bar simulated-bar"
+              [class.delayed]="simTask.delayDays > 0"
+              [class.earlier]="simTask.delayDays < 0"
+              [class.target-bar]="simTask.id === simulationResult.scenario.targetTaskId"
+              [class.breach-bar]="simTask.deadlineViolation"
+              [style.left.%]="getBarOffsetPercent(simTask.startDate)"
+              [style.width.%]="getBarWidthPercent(simTask.durationDays)">
+              <span class="bar-label">
+                Sim: {{ simTask.startDate }} &rarr; {{ simTask.endDate }}
+                <strong *ngIf="simTask.deadlineViolation">(! OVERDUE by {{ simTask.daysOverdue }}d)</strong>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: AI Gemini Explanation & Recommendations Panel -->
+    <section class="ai-panel-card" *ngIf="simulationResult">
+      <div class="ai-header">
+        <div class="ai-title-wrap">
+          <span class="sparkle-icon">✦</span>
+          <div>
+            <h2>Gemini AI Impact Analysis &amp; Mitigation Strategy</h2>
+            <p class="ai-sub">Engine: {{ aiExplanation?.model || 'Google Gemini 1.5' }} | Status: {{ isAiExplaining ? 'Analyzing...' : 'Verified' }}</p>
+          </div>
+        </div>
+        <div class="risk-pill" [ngClass]="aiExplanation?.riskLevel?.toLowerCase() || 'medium'">
+          Risk Level: {{ aiExplanation?.riskLevel || 'ANALYZING' }}
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div class="ai-loading" *ngIf="isAiExplaining">
+        <div class="spinner large"></div>
+        <p>Gemini AI is analyzing topological constraints and compiling mitigation strategies...</p>
+      </div>
+
+      <!-- AI Content -->
+      <div class="ai-content-body" *ngIf="!isAiExplaining && aiExplanation">
+        <!-- Executive Summary -->
+        <div class="ai-summary-box">
+          <p class="summary-text">{{ aiExplanation.summary }}</p>
+        </div>
+
+        <div class="ai-columns-grid">
+          <!-- Critical Consequences -->
+          <div class="ai-box">
+            <h3><span>⚠</span> Key Consequences</h3>
+            <ul>
+              <li *ngFor="let item of aiExplanation.consequences">{{ item }}</li>
+            </ul>
+          </div>
+
+          <!-- Root Cause -->
+          <div class="ai-box">
+            <h3><span>☊</span> Root Cause &amp; Dependency Chain</h3>
+            <p>{{ aiExplanation.rootCauseAnalysis }}</p>
+          </div>
+        </div>
+
+        <!-- Actionable Recommendations -->
+        <div class="recommendations-box">
+          <h3><span>💡</span> Actionable Recommendations</h3>
+          <div class="rec-grid">
+            <div class="rec-card" *ngFor="let rec of aiExplanation.recommendations">
+              <div class="rec-header">
+                <h4>{{ rec.title }}</h4>
+                <span class="feasibility" [ngClass]="rec.feasibility.toLowerCase()">
+                  {{ rec.feasibility }} Feasibility
+                </span>
+              </div>
+              <p>{{ rec.description }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: Alternative Scenarios Comparison -->
+    <section class="scenarios-card">
+      <div class="section-title-row">
+        <div>
+          <h2>Alternative Scenario Comparison</h2>
+          <p>Compare What-If options side-by-side to choose the optimal path</p>
+        </div>
+        <button class="btn-secondary" (click)="compareScenarios()" [disabled]="isComparing">
+          <span *ngIf="isComparing" class="spinner"></span>
+          <span *ngIf="!isComparing">↻ Compare Scenarios</span>
+        </button>
+      </div>
+
+      <div class="scenarios-grid" *ngIf="comparisonResults && comparisonResults.length > 0">
+        <div class="scenario-card" *ngFor="let sc of comparisonResults" [class.highlight]="sc.scenarioId === 'Scenario-A'">
+          <div class="scenario-badge">{{ sc.scenarioId }}</div>
+          <h3>{{ sc.scenarioName }}</h3>
+          <div class="scenario-metrics">
+            <div class="metric">
+              <span class="metric-label">Project Completion:</span>
+              <strong class="metric-val">{{ sc.projectCompletionDate }}</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Total Delay:</span>
+              <strong class="metric-val" [class.text-danger]="sc.totalProjectDelayDays > 0">
+                +{{ sc.totalProjectDelayDays }} Days
+              </strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Affected Tasks:</span>
+              <strong class="metric-val">{{ sc.affectedTasksCount }}</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Deadline Breaches:</span>
+              <strong class="metric-val" [class.text-danger]="sc.deadlineViolationsCount > 0">
+                {{ sc.deadlineViolationsCount }}
+              </strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 6: Action Footer (Apply or Discard Changes) -->
+    <section class="action-footer-card" *ngIf="simulationResult">
+      <div class="footer-info">
+        <h3>Simulation Mode Active</h3>
+        <p>The database remains 100% unchanged. Apply will persist this revised schedule after your confirmation.</p>
+      </div>
+      <div class="footer-actions">
+        <button class="btn-discard" (click)="discardSimulation()">
+          ✕ Discard Simulation
+        </button>
+        <button class="btn-apply" (click)="openApplyModal()">
+          ✓ Apply Changes to Project
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- CONFIRMATION MODAL FOR APPLYING CHANGES -->
+  <div class="modal-overlay" *ngIf="showConfirmModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Confirm Schedule Updates</h2>
+        <button class="close-x" (click)="closeApplyModal()">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          Are you sure you want to apply the simulated schedule? This will update
+          <strong>{{ simulationResult?.simulated?.tasks?.length }}</strong> tasks in the database to their new projected dates.
+        </p>
+        <div class="apply-summary-list" *ngIf="simulationResult">
+          <div class="apply-item" *ngFor="let t of simulationResult.simulated.tasks">
+            <span class="apply-task-title">{{ t.title }}</span>
+            <span class="apply-task-dates">{{ t.startDate }} &rarr; {{ t.endDate }}</span>
+            <span class="apply-task-shift" [class.delayed]="t.delayDays > 0">+{{ t.delayDays }}d</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" (click)="closeApplyModal()">Cancel</button>
+        <button class="btn-apply" (click)="confirmApply()" [disabled]="isApplying">
+          <span *ngIf="isApplying" class="spinner"></span>
+          <span *ngIf="!isApplying">Yes, Apply Schedule</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MANAGE DEPENDENCIES MODAL -->
+  <div class="modal-overlay" *ngIf="showDepModal">
+    <div class="modal-card dep-modal-card">
+      <div class="modal-header">
+        <h2>Manage Task Dependencies (DAG)</h2>
+        <button class="close-x" (click)="closeDepModal()">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="dag-info-banner">
+          <span>ℹ</span>
+          <p>TaskFlow enforces a Directed Acyclic Graph (DAG) with topological cycle detection to prevent scheduling deadlock.</p>
+        </div>
+
+        <!-- Add Dependency Sub-Form -->
+        <div class="add-dep-form">
+          <h3>Add New Dependency</h3>
+          <div class="dep-inputs-row">
+            <div class="dep-field">
+              <label>Predecessor (Must finish first)</label>
+              <select [(ngModel)]="newDep.predecessorId" (change)="validateProposedDependency()">
+                <option *ngFor="let t of tasks" [value]="t.id || t.task_id">{{ t.title }}</option>
+              </select>
+            </div>
+
+            <div class="dep-arrow">&rarr;</div>
+
+            <div class="dep-field">
+              <label>Successor (Starts after)</label>
+              <select [(ngModel)]="newDep.successorId" (change)="validateProposedDependency()">
+                <option *ngFor="let t of tasks" [value]="t.id || t.task_id">{{ t.title }}</option>
+              </select>
+            </div>
+
+            <div class="dep-field small">
+              <label>Type</label>
+              <select [(ngModel)]="newDep.dependencyType">
+                <option value="FS">Finish-to-Start (FS)</option>
+                <option value="SS">Start-to-Start (SS)</option>
+              </select>
+            </div>
+
+            <div class="dep-field small">
+              <label>Lag (Days)</label>
+              <input type="number" min="0" [(ngModel)]="newDep.lagDays">
+            </div>
+
+            <button class="btn-primary btn-add-dep" (click)="submitNewDependency()">
+              + Add Link
+            </button>
+          </div>
+
+          <!-- Live Cycle Feedback -->
+          <div class="validation-msg error" *ngIf="depValidationError">
+            ⚠ {{ depValidationError }}
+          </div>
+          <div class="validation-msg success" *ngIf="depValidationSuccess">
+            ✓ {{ depValidationSuccess }}
+          </div>
+        </div>
+
+        <!-- Existing Dependencies List -->
+        <div class="existing-deps-wrap">
+          <h3>Active Dependencies ({{ dependencies.length }})</h3>
+          <div class="dep-list">
+            <div class="dep-item" *ngFor="let d of dependencies">
+              <span class="dep-task-pred">{{ d.predecessor_title || 'Task #' + d.predecessor_id }}</span>
+              <span class="dep-badge">{{ d.dependency_type }} (+{{ d.lag_days }}d lag)</span>
+              <span class="dep-arrow-icon">&rarr;</span>
+              <span class="dep-task-succ">{{ d.successor_title || 'Task #' + d.successor_id }}</span>
+              <button class="btn-del-dep" (click)="deleteDependency(d.dependency_id)" title="Delete dependency">×</button>
+            </div>
+            <p class="empty-deps" *ngIf="dependencies.length === 0">No dependencies defined yet. Independent tasks run in parallel.</p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary" (click)="closeDepModal()">Done</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+

@@ -16,6 +16,12 @@ const {
 
 
 // USER REGISTRATION API
+
+router.get('/test', async (req, res) => {
+    res.status(200).json({
+        message: 'You have accessed test route!'
+    });
+})
 router.post('/register', async (req, res) => {
 
     const { name, email, password } = req.body;

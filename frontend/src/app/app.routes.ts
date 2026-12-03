@@ -7,6 +7,7 @@ import { AdminLogin } from './pages/admin-login/admin-login';
 import { AdminDashboard } from './pages/admin-dashboard/admin-dashboard';
 import { RoleSelection } from './pages/role-selection/role-selection';
 import { AdminReports } from './pages/admin-reports/admin-reports';
+import { Simulator } from './pages/simulator/simulator';
 
 export const routes: Routes = [
   { path: '', component: RoleSelection },
@@ -14,6 +15,7 @@ export const routes: Routes = [
   { path: 'dashboard', component: Dashboard },
   { path: 'tasks', component: Tasks },
   { path: 'new-task', component: NewTask },
+  { path: 'simulator', component: Simulator },
   { path: 'admin-login', component: AdminLogin },
   { path: 'admin-dashboard', component: AdminDashboard },
   { path: 'admin-reports', component: AdminReports },
