@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, RouterLinkActive, Router } from '@angular/router';
 import { Task as TaskService, TaskItem } from '../../services/task';
+import { TaskCommentsComponent } from '../../components/task-comments/task-comments';
 
 interface Task {
   id: number | string;
@@ -24,15 +25,22 @@ interface Task {
     CommonModule,
     FormsModule,
     RouterLink,
-    RouterLinkActive
+    RouterLinkActive,
+    TaskCommentsComponent
   ],
   templateUrl: './tasks.html',
   styleUrl: './tasks.css'
 })
 export class Tasks implements OnInit {
+
   selectedFilter = 'All';
   searchText = '';
   showAddForm = false;
+
+  // Task comments panel
+  showComments = false;
+  selectedTaskId: number | null = null;
+  selectedTaskTitle = '';
 
   newTask = {
     title: '',
@@ -54,26 +62,24 @@ export class Tasks implements OnInit {
     this.loadTasks();
   }
 
-  // Load tasks from the backend API
+  // Load tasks
   loadTasks(): void {
     this.taskService.getTasks().subscribe({
       next: (res) => {
         const apiTasks: TaskItem[] = res?.data || [];
-        this.tasks = apiTasks.map((task) =>
+
+        this.tasks = apiTasks.map(task =>
           this.mapApiTaskToUi(task)
         );
       },
       error: (err) => {
-        console.error(
-          'Failed to load tasks from API, falling back to localStorage:',
-          err
-        );
+        console.error('Failed to load tasks:', err);
         this.loadLocalFallback();
       }
     });
   }
 
-  // Convert backend task data into the UI task format
+  // Map backend task to UI
   private mapApiTaskToUi(t: TaskItem): Task {
     const due = t.dueDate || t.deadline || '';
     const today = new Date().toISOString().split('T')[0];
@@ -93,7 +99,7 @@ export class Tasks implements OnInit {
     };
   }
 
-  // Load locally saved tasks if the API fails
+  // Local fallback
   private loadLocalFallback(): void {
     const storedTasks = localStorage.getItem('taskflow_tasks');
 
@@ -106,9 +112,9 @@ export class Tasks implements OnInit {
     }
   }
 
-  // Apply status filter and search
+  // Filter tasks
   get filteredTasks(): Task[] {
-    return this.tasks.filter((task) => {
+    return this.tasks.filter(task => {
       const matchesFilter =
         this.selectedFilter === 'All' ||
         (this.selectedFilter === 'Done'
@@ -126,28 +132,28 @@ export class Tasks implements OnInit {
   // Today's tasks
   get todayTasks(): Task[] {
     return this.filteredTasks.filter(
-      (task) => task.dueGroup === 'Today'
+      task => task.dueGroup === 'Today'
     );
   }
 
   // Upcoming tasks
   get upcomingTasks(): Task[] {
     return this.filteredTasks.filter(
-      (task) => task.dueGroup === 'Upcoming'
+      task => task.dueGroup === 'Upcoming'
     );
   }
 
-  // Change selected filter
   selectFilter(filter: string): void {
     this.selectedFilter = filter;
   }
 
-  // Mark a task as completed or pending
+  // Toggle task status
   toggleTask(task: Task): void {
     const previousStatus = task.status;
 
     const isDone =
-      task.status === 'Done' || task.status === 'Completed';
+      task.status === 'Done' ||
+      task.status === 'Completed';
 
     const nextStatus = isDone ? 'Pending' : 'Completed';
 
@@ -156,24 +162,43 @@ export class Tasks implements OnInit {
     this.taskService.updateTask(task.id, {
       status: nextStatus
     }).subscribe({
-      error: (err) => {
+      error: err => {
         task.status = previousStatus;
-        console.error('Failed to update task status:', err);
+        console.error('Failed to update task:', err);
       }
     });
   }
 
-  // Navigate to the New Task page
+  // Open comments for selected task
+  openComments(task: Task): void {
+    const id = Number(task.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      console.error('Invalid task ID:', task.id);
+      return;
+    }
+
+    this.selectedTaskId = id;
+    this.selectedTaskTitle = task.title;
+    this.showComments = true;
+  }
+
+  // Close comments
+  closeComments(): void {
+    this.showComments = false;
+    this.selectedTaskId = null;
+    this.selectedTaskTitle = '';
+  }
+
   openAddForm(): void {
     this.router.navigate(['/new-task']);
   }
 
-  // Close add task form
   closeAddForm(): void {
     this.showAddForm = false;
   }
 
-  // Create a new task
+  // Create task
   addTask(): void {
     if (!this.newTask.title.trim()) {
       return;
@@ -187,7 +212,7 @@ export class Tasks implements OnInit {
       status: 'Pending',
       ...({ category: this.newTask.category } as any)
     }).subscribe({
-      next: (res) => {
+      next: res => {
         if (res?.data) {
           this.tasks.push(this.mapApiTaskToUi(res.data));
         } else {
@@ -204,24 +229,22 @@ export class Tasks implements OnInit {
 
         this.showAddForm = false;
       },
-      error: (err) => {
+      error: err => {
         console.error('Failed to create task:', err);
       }
     });
   }
 
-  // Delete a task
+  // Delete task
   deleteTask(id: number | string): void {
     const previousTasks = [...this.tasks];
 
-    this.tasks = this.tasks.filter(
-      (task) => task.id !== id
-    );
+    this.tasks = this.tasks.filter(task => task.id !== id);
 
     this.cdr.detectChanges();
 
     this.taskService.deleteTask(id).subscribe({
-      error: (err) => {
+      error: err => {
         this.tasks = previousTasks;
         this.cdr.detectChanges();
         console.error('Failed to delete task:', err);

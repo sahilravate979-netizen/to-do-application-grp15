@@ -1,3 +1,4 @@
+
 export interface TaskComment {
   id?: number;
   task_id: number;
@@ -5,4 +6,5 @@ export interface TaskComment {
   comment_text: string;
   created_at?: string;
   updated_at?: string;
+  clientTempId?: string;
 }

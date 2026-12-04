@@ -1,6 +1,8 @@
+
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, catchError, finalize, throwError, map } from 'rxjs';
+import { Observable, catchError, map, throwError } from 'rxjs';
+
 import { TaskComment } from './comment';
 
 interface ApiMessageResponse {
@@ -25,10 +27,7 @@ interface AddCommentResponse {
 })
 export class CommentService {
 
-  private baseUrl = 'http://localhost:3000/api';
-
-  isLoading = false;
-  errorMessage: string | null = null;
+  private readonly baseUrl = 'http://localhost:3000/api';
 
   constructor(private http: HttpClient) {}
 
@@ -36,35 +35,33 @@ export class CommentService {
     const token = localStorage.getItem('token');
 
     return token
-      ? new HttpHeaders({ Authorization: `Bearer ${token}` })
+      ? new HttpHeaders({
+          Authorization: `Bearer ${token}`
+        })
       : new HttpHeaders();
   }
 
-  private handleRequest<T>(request: Observable<T>): Observable<T> {
-    this.isLoading = true;
-    this.errorMessage = null;
+  private handleRequest<T>(
+    request: Observable<T>
+  ): Observable<T> {
 
     return request.pipe(
-      catchError((error) => {
-        this.errorMessage =
-          error.error?.message ||
-          error.message ||
-          'Something went wrong. Please try again.';
-
+      catchError(error => {
+        console.error('Comment API error:', error);
         return throwError(() => error);
-      }),
-      finalize(() => {
-        this.isLoading = false;
       })
     );
   }
 
   // GET COMMENTS
   getComments(taskId: number): Observable<TaskComment[]> {
+
     return this.handleRequest(
       this.http.get<GetCommentsResponse>(
         `${this.baseUrl}/tasks/${taskId}/comments`,
-        { headers: this.getAuthHeaders() }
+        {
+          headers: this.getAuthHeaders()
+        }
       ).pipe(
         map(response => response.comments)
       )
@@ -76,13 +73,25 @@ export class CommentService {
     taskId: number,
     commentText: string
   ): Observable<TaskComment> {
+
     return this.handleRequest(
       this.http.post<AddCommentResponse>(
         `${this.baseUrl}/tasks/${taskId}/comments`,
-        { comment_text: commentText },
-        { headers: this.getAuthHeaders() }
+        {
+          comment_text: commentText
+        },
+        {
+          headers: this.getAuthHeaders()
+        }
       ).pipe(
-        map(response => response.comment)
+        map(response => {
+
+          if (!response.success || !response.comment) {
+            throw new Error('Invalid comment response from server');
+          }
+
+          return response.comment;
+        })
       )
     );
   }
@@ -92,11 +101,16 @@ export class CommentService {
     commentId: number,
     commentText: string
   ): Observable<ApiMessageResponse> {
+
     return this.handleRequest(
       this.http.put<ApiMessageResponse>(
         `${this.baseUrl}/comments/${commentId}`,
-        { comment_text: commentText },
-        { headers: this.getAuthHeaders() }
+        {
+          comment_text: commentText
+        },
+        {
+          headers: this.getAuthHeaders()
+        }
       )
     );
   }
@@ -105,10 +119,13 @@ export class CommentService {
   deleteComment(
     commentId: number
   ): Observable<ApiMessageResponse> {
+
     return this.handleRequest(
       this.http.delete<ApiMessageResponse>(
         `${this.baseUrl}/comments/${commentId}`,
-        { headers: this.getAuthHeaders() }
+        {
+          headers: this.getAuthHeaders()
+        }
       )
     );
   }

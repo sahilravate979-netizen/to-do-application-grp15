@@ -1,3 +1,4 @@
+
 import {
   Component,
   Input,
@@ -5,23 +6,39 @@ import {
   SimpleChanges,
   ChangeDetectorRef
 } from '@angular/core';
+
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { finalize } from 'rxjs';
+
 import { CommentService } from '../../services/comment.service';
-import { TaskComment } from '../../models/task-comment.model';
+import { TaskComment } from '../../services/comment';
 
 @Component({
   selector: 'app-task-comments',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, FormsModule],
   templateUrl: './task-comments.html',
   styleUrl: './task-comments.css'
 })
 export class TaskCommentsComponent implements OnChanges {
-  @Input() taskId: number | string | null = null;
+
+  @Input() taskId: number | null = null;
+  @Input() taskTitle = '';
 
   comments: TaskComment[] = [];
+
+  newCommentText = '';
+  editedText = '';
+
+  editingCommentId: number | null = null;
+
   isLoading = false;
+  isSubmitting = false;
+
   errorMessage = '';
+
+  private temporaryIdCounter = 0;
 
   constructor(
     private commentService: CommentService,
@@ -34,123 +51,341 @@ export class TaskCommentsComponent implements OnChanges {
     }
   }
 
+  // FETCH COMMENTS
   fetchComments(): void {
-    if (this.taskId === null || this.taskId === undefined || this.taskId === '') {
+
+    if (!this.taskId) {
       this.comments = [];
-      this.errorMessage = '';
-      this.isLoading = false;
+      this.cdr.detectChanges();
       return;
     }
+
+    const requestedTaskId = this.taskId;
 
     this.isLoading = true;
     this.errorMessage = '';
 
-    this.commentService.getCommentsByTaskId(this.taskId).subscribe({
-      next: (response) => {
-        const rawComments = Array.isArray(response)
-          ? response
-          : Array.isArray(response?.data)
-            ? response.data
-            : [];
+    this.commentService
+      .getComments(requestedTaskId)
+      .pipe(
+        finalize(() => {
+          this.isLoading = false;
+          this.cdr.detectChanges();
+        })
+      )
+      .subscribe({
 
-        const taskIdStr = String(this.taskId);
-        const filtered = rawComments.filter((comment) => {
-          const commentTaskId = comment.task_id ?? comment.taskId;
-          return commentTaskId === undefined || String(commentTaskId) === taskIdStr;
-        });
+        next: (comments) => {
 
-        this.comments = [...filtered].sort((a, b) => {
-          const timeA = this.getTimestampMs(a);
-          const timeB = this.getTimestampMs(b);
-          return timeA - timeB;
-        });
+          if (this.taskId !== requestedTaskId) {
+            return;
+          }
 
-        this.isLoading = false;
-        this.cdr.detectChanges();
-      },
-      error: () => {
-        this.comments = [];
-        this.errorMessage = 'Unable to load comments right now. Please try again later.';
-        this.isLoading = false;
-        this.cdr.detectChanges();
-      }
-    });
+          this.comments = [...comments];
+
+          console.log('Comments loaded:', comments);
+
+          this.cdr.detectChanges();
+        },
+
+        error: (error) => {
+
+          console.error('Fetch comments error:', error);
+
+          this.errorMessage = 'Unable to load comments.';
+
+          this.cdr.detectChanges();
+        }
+
+      });
   }
 
-  getAuthorName(comment: TaskComment): string {
-    return (
-      comment.author_name?.trim() ||
-      comment.authorName?.trim() ||
-      comment.user_name?.trim() ||
-      'Unknown User'
+  // ADD COMMENT
+  addComment(): void {
+
+    const text = this.newCommentText.trim();
+
+    if (!text || !this.taskId || this.isSubmitting) {
+      return;
+    }
+
+    const currentTaskId = this.taskId;
+
+    const temporaryId =
+      `temp-${Date.now()}-${++this.temporaryIdCounter}`;
+
+    const temporaryComment: TaskComment = {
+
+      task_id: currentTaskId,
+      author_name: 'You',
+      comment_text: text,
+      created_at: new Date().toISOString(),
+      clientTempId: temporaryId
+
+    };
+
+    // Show comment immediately
+    this.comments = [
+      ...this.comments,
+      temporaryComment
+    ];
+
+    this.newCommentText = '';
+    this.isSubmitting = true;
+    this.errorMessage = '';
+
+    this.cdr.detectChanges();
+
+    console.log('1. Sending comment:', text);
+
+    this.commentService
+      .addComment(currentTaskId, text)
+      .pipe(
+        finalize(() => {
+
+          this.isSubmitting = false;
+
+          console.log('4. Comment request finalized');
+
+          this.cdr.detectChanges();
+
+        })
+      )
+      .subscribe({
+
+        next: (savedComment) => {
+
+          console.log(
+            '2. Backend response received:',
+            savedComment
+          );
+
+          // Replace temporary comment with database comment
+          this.comments = this.comments.map(comment => {
+
+            if (comment.clientTempId === temporaryId) {
+
+              return {
+                ...savedComment,
+                clientTempId: undefined
+              };
+
+            }
+
+            return comment;
+
+          });
+
+          console.log(
+            'Temporary comment replaced successfully'
+          );
+
+          this.cdr.detectChanges();
+
+        },
+
+        error: (error) => {
+
+          console.error('Add comment failed:', error);
+
+          this.comments = this.comments.filter(
+            comment => comment.clientTempId !== temporaryId
+          );
+
+          this.newCommentText = text;
+
+          this.errorMessage =
+            'Unable to save comment. Please try again.';
+
+          this.cdr.detectChanges();
+
+        },
+
+        complete: () => {
+
+          console.log(
+            '5. Add comment request completed successfully'
+          );
+
+          this.cdr.detectChanges();
+
+        }
+
+      });
+  }
+
+  // START EDIT
+  startEdit(comment: TaskComment): void {
+
+    if (comment.id == null || comment.clientTempId) {
+      return;
+    }
+
+    this.editingCommentId = comment.id;
+    this.editedText = comment.comment_text;
+
+    this.cdr.detectChanges();
+  }
+
+  // CANCEL EDIT
+  cancelEdit(): void {
+
+    this.editingCommentId = null;
+    this.editedText = '';
+
+    this.cdr.detectChanges();
+  }
+
+  // SAVE EDIT
+  saveEdit(commentId: number): void {
+
+    const text = this.editedText.trim();
+
+    if (!text) {
+      return;
+    }
+
+    const originalComment = this.comments.find(
+      comment => comment.id === commentId
     );
+
+    if (!originalComment) {
+      return;
+    }
+
+    const previousText = originalComment.comment_text;
+    const previousUpdatedAt = originalComment.updated_at;
+
+    // Update immediately
+    this.comments = this.comments.map(comment =>
+      comment.id === commentId
+        ? { ...comment, comment_text: text }
+        : comment
+    );
+
+    this.errorMessage = '';
+
+    this.cdr.detectChanges();
+
+    this.commentService
+      .editComment(commentId, text)
+      .subscribe({
+
+        next: () => {
+
+          this.comments = this.comments.map(comment =>
+            comment.id === commentId
+              ? {
+                  ...comment,
+                  updated_at: new Date().toISOString()
+                }
+              : comment
+          );
+
+          this.cancelEdit();
+
+          console.log('Comment updated successfully');
+
+          this.cdr.detectChanges();
+        },
+
+        error: (error) => {
+
+          console.error('Edit comment error:', error);
+
+          this.comments = this.comments.map(comment =>
+            comment.id === commentId
+              ? {
+                  ...comment,
+                  comment_text: previousText,
+                  updated_at: previousUpdatedAt
+                }
+              : comment
+          );
+
+          this.errorMessage = 'Unable to update comment.';
+
+          this.cdr.detectChanges();
+        }
+
+      });
   }
 
-  getAuthorInitials(comment: TaskComment): string {
-    const name = this.getAuthorName(comment);
-    const parts = name.split(/\s+/).filter(Boolean);
-    if (parts.length === 0) {
-      return '?';
+  // DELETE COMMENT
+  deleteComment(commentId: number): void {
+
+    if (!confirm('Are you sure you want to delete this comment?')) {
+      return;
     }
-    if (parts.length === 1) {
-      return parts[0].slice(0, 2).toUpperCase();
+
+    const deletedComment = this.comments.find(
+      comment => comment.id === commentId
+    );
+
+    if (!deletedComment) {
+      return;
     }
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+
+    // Remove immediately
+    this.comments = this.comments.filter(
+      comment => comment.id !== commentId
+    );
+
+    this.errorMessage = '';
+
+    this.cdr.detectChanges();
+
+    this.commentService
+      .deleteComment(commentId)
+      .subscribe({
+
+        next: () => {
+
+          if (this.editingCommentId === commentId) {
+            this.cancelEdit();
+          }
+
+          console.log('Comment deleted successfully');
+
+          this.cdr.detectChanges();
+        },
+
+        error: (error) => {
+
+          console.error('Delete comment error:', error);
+
+          this.comments = [
+            ...this.comments,
+            deletedComment
+          ].sort((a, b) => {
+
+            const dateA = new Date(
+              a.created_at || ''
+            ).getTime();
+
+            const dateB = new Date(
+              b.created_at || ''
+            ).getTime();
+
+            return dateA - dateB;
+          });
+
+          this.errorMessage = 'Unable to delete comment.';
+
+          this.cdr.detectChanges();
+        }
+
+      });
   }
 
-  getCommentMessage(comment: TaskComment): string {
-    return comment.message ?? comment.content ?? comment.comment ?? '';
-  }
+  // ENTER KEY
+  onKeyDown(event: KeyboardEvent): void {
 
-  getFormattedTimestamp(comment: TaskComment): string {
-    const rawDate = comment.created_at ?? comment.createdAt;
-    if (!rawDate) {
-      return '';
+    if (event.key === 'Enter' && !event.shiftKey) {
+
+      event.preventDefault();
+
+      this.addComment();
     }
-    const date = new Date(rawDate);
-    if (Number.isNaN(date.getTime())) {
-      return '';
-    }
-
-    return new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true
-    }).format(date);
-  }
-
-  isCommentEdited(comment: TaskComment): boolean {
-    if (comment.is_edited === true || comment.isEdited === true) {
-      return true;
-    }
-
-    const created = comment.created_at ?? comment.createdAt;
-    const updated = comment.updated_at ?? comment.updatedAt;
-    if (!created || !updated) {
-      return false;
-    }
-
-    const createdMs = new Date(created).getTime();
-    const updatedMs = new Date(updated).getTime();
-    if (Number.isNaN(createdMs) || Number.isNaN(updatedMs)) {
-      return false;
-    }
-
-    return updatedMs > createdMs;
-  }
-
-  trackByComment(index: number, comment: TaskComment): number | string {
-    return comment.id ?? comment.comment_id ?? index;
-  }
-
-  private getTimestampMs(comment: TaskComment): number {
-    const rawDate = comment.created_at ?? comment.createdAt;
-    if (!rawDate) {
-      return 0;
-    }
-    const ms = new Date(rawDate).getTime();
-    return Number.isNaN(ms) ? 0 : ms;
   }
 }
