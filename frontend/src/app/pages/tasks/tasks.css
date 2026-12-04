@@ -368,3 +368,25 @@
     padding: 22px;
   }
 }
+.comment-button {
+  border: 1px solid #7c5cff;
+  background: #f3efff;
+  color: #6844d6;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.comment-button:hover {
+  background: #e6ddff;
+}
+
+.comments-modal {
+  width: 650px;
+  max-width: 95%;
+  max-height: 85vh;
+  overflow-y: auto;
+}
