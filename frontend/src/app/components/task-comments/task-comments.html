@@ -1,0 +1,40 @@
+<section class="comments-thread" aria-label="Task comments">
+  <div *ngIf="isLoading" class="comments-state comments-loading" role="status" aria-live="polite">
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <span>Loading comments...</span>
+  </div>
+
+  <div *ngIf="!isLoading && errorMessage" class="comments-state comments-error" role="alert">
+    <p>{{ errorMessage }}</p>
+  </div>
+
+  <div *ngIf="!isLoading && !errorMessage && comments.length === 0" class="comments-state comments-empty">
+    <p>No updates yet. Start the discussion!</p>
+  </div>
+
+  <div *ngIf="!isLoading && !errorMessage && comments.length > 0" class="comments-feed" role="list">
+    <article
+      *ngFor="let comment of comments; trackBy: trackByComment"
+      class="comment-card"
+      role="listitem"
+    >
+      <div class="comment-header">
+        <div class="author-group">
+          <div class="author-avatar" [attr.aria-label]="getAuthorName(comment)">
+            {{ getAuthorInitials(comment) }}
+          </div>
+          <span class="author-name">{{ getAuthorName(comment) }}</span>
+        </div>
+
+        <div class="comment-meta">
+          <time class="comment-timestamp" [attr.datetime]="comment.created_at || comment.createdAt || null">
+            {{ getFormattedTimestamp(comment) }}
+          </time>
+          <span *ngIf="isCommentEdited(comment)" class="comment-edited">(edited)</span>
+        </div>
+      </div>
+
+      <p class="comment-message">{{ getCommentMessage(comment) }}</p>
+    </article>
+  </div>
+</section>

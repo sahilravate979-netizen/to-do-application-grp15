@@ -1,0 +1,149 @@
+.comments-thread {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  font-family: 'Inter', sans-serif;
+  color: #0B2A5B;
+}
+
+.comments-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.comments-feed::-webkit-scrollbar {
+  width: 6px;
+}
+
+.comments-feed::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 999px;
+}
+
+.comment-card {
+  background: #FFFFFF;
+  border: 1px solid #DCE4F0;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.comment-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.author-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.author-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #1E6FE8;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
+}
+
+.author-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0B2A5B;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comment-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #5B6B85;
+  flex-shrink: 0;
+}
+
+.comment-edited {
+  font-style: italic;
+  color: #5B6B85;
+}
+
+.comment-message {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #1E293B;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.comments-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 16px;
+  border-radius: 10px;
+  background: #F8FAFC;
+  border: 1px dashed #DCE4F0;
+  text-align: center;
+  font-size: 14px;
+  color: #5B6B85;
+}
+
+.comments-state p {
+  margin: 0;
+}
+
+.comments-error {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #B91C1C;
+}
+
+.loading-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #DCE4F0;
+  border-top-color: #1E6FE8;
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 600px) {
+  .comments-feed {
+    max-height: 300px;
+  }
+
+  .comment-card {
+    padding: 12px;
+  }
+
+  .comment-header {
+    align-items: flex-start;
+  }
+}
